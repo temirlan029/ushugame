@@ -146,7 +146,7 @@ function renderTopbar() {
   let account = '';
   if (user) {
     account = `
-      <span class="user-chip" title="Вы вошли через Discord">
+      <span class="user-chip">
         ${avatarHtml(user, 'avatar--sm')}
         <span class="user-chip-name">${esc(user.name)}</span>
       </span>
@@ -166,7 +166,7 @@ function renderTopbar() {
         </span>
       </a>
       <div class="topbar-right">
-        <a class="topbar-link" href="/" title="Игра «Бункер»">
+        <a class="topbar-link" href="/">
           <span class="topbar-link-icon" aria-hidden="true">☢️</span><span class="topbar-link-text">Бункер</span>
         </a>
         <div class="topbar-account">${account}</div>
@@ -207,7 +207,7 @@ function homeCtaHtml() {
     return `
       <div class="hero-cta-row">
         <button class="btn btn-primary btn-hero" type="button" data-action="create-lobby">➕ Создать лобби</button>
-        <label class="toggle" title="Переводной вариант: карты можно переводить следующему игроку">
+        <label class="toggle">
           <input type="checkbox" id="homeTransfer" ${state.homeTransfer ? 'checked' : ''} />
           <span class="toggle-track" aria-hidden="true"></span>
           <span class="toggle-label">Переводной</span>
@@ -274,11 +274,6 @@ function renderHome() {
         <h1>Дурак<br /><span class="accent">с друзьями онлайн</span></h1>
         <p class="hero-sub">Классический «Дурак» в браузере: подкидной или переводной, козырь, отбой и взятие. Создайте лобби, отправьте ссылку друзьям — или запустите игру командой <code>/дурак</code> в Discord. Играть удобно с телефона.</p>
         <div class="hero-actions">${homeCtaHtml()}</div>
-        <div class="hero-steps">
-          <div class="step"><span class="step-num">1</span><span>Войди через Discord и создай лобби (или <code>/дурак</code> в канале)</span></div>
-          <div class="step"><span class="step-num">2</span><span>Отправь ссылку друзьям — они присоединятся к лобби</span></div>
-          <div class="step"><span class="step-num">3</span><span>Ведущий выбирает вариант и запускает игру</span></div>
-        </div>
       </section>
 
       <section class="section">
@@ -293,7 +288,6 @@ function renderHome() {
             : `<div class="empty-state">
                 <div class="empty-emoji">🃏</div>
                 <h3>Сейчас никто не играет</h3>
-                <p>Создайте лобби в браузере или запустите игру командой <code>/дурак</code> в Discord — она появится здесь.</p>
               </div>`
         }
       </section>
@@ -437,20 +431,10 @@ function lobbyHtml(g) {
       <div class="mode-switch" role="group" aria-label="Вариант игры">
         <button class="mode-opt${g.allowTransfer ? '' : ' is-active'}" type="button" data-action="set-transfer" data-value="0" aria-pressed="${!g.allowTransfer}">⚔️ Подкидной</button>
         <button class="mode-opt${g.allowTransfer ? ' is-active' : ''}" type="button" data-action="set-transfer" data-value="1" aria-pressed="${g.allowTransfer}">🔁 Переводной</button>
-      </div>
-      <p class="mode-hint">${
-        g.allowTransfer
-          ? 'Защищающийся может перевести непобитую атаку на следующего игрока картой того же достоинства.'
-          : 'Классика: подкидываем карты того же достоинства, переводить нельзя.'
-      }</p>`;
+      </div>`;
   } else {
     modeControl = `
-      <div class="lobby-mode">${modeBadgeHtml(g)}</div>
-      <p class="mode-hint">${
-        g.allowTransfer
-          ? 'Переводной вариант: непобитую атаку можно перевести следующему игроку картой того же достоинства.'
-          : 'Подкидной вариант: переводить карты нельзя.'
-      }</p>`;
+      <div class="lobby-mode">${modeBadgeHtml(g)}</div>`;
   }
 
   let actions = '';
@@ -465,13 +449,6 @@ function lobbyHtml(g) {
     if (mePlayer && !isHost) parts.push('<button class="btn btn-ghost" type="button" data-action="leave">Покинуть лобби</button>');
     if (isHost) parts.push('<button class="btn btn-ghost" type="button" data-action="leave">Закрыть лобби</button>');
     actions = `<div class="lobby-actions">${parts.join('')}</div>`;
-    if (isHost && startDisabled) {
-      actions += `<p class="lobby-note">Чтобы начать игру, нужно хотя бы ${g.minPlayers} игрока — отправьте ссылку друзьям.</p>`;
-    } else if (canJoin) {
-      actions += `<p class="lobby-note">Вы ещё не в лобби — нажмите «Присоединиться».</p>`;
-    } else if (!mePlayer && !canJoin) {
-      actions += `<p class="lobby-note">В лобби уже максимум игроков (${g.maxPlayers}).</p>`;
-    }
   } else if (state.auth.configured) {
     actions = `<div class="lobby-actions"><a class="btn btn-primary" href="${esc(loginHref())}"><span>💬 Войти через Discord<span class="cta-extra">, чтобы присоединиться</span></span></a></div>`;
   }
@@ -505,7 +482,7 @@ function lobbyHtml(g) {
         ${actions}
         <div class="lobby-share-hint">
           <span class="lobby-share-icon" aria-hidden="true">🔗</span>
-          <span>Отправьте ссылку друзьям: <code>${esc(shareUrl())}</code></span>
+          <code>${esc(shareUrl())}</code>
         </div>
       </section>
 
@@ -628,7 +605,7 @@ function opponentHtml(g, p, myId) {
         <span class="opp-name">${esc(p.name)}${you ? ' <span class="you-tag">вы</span>' : ''}</span>
         ${role}
       </span>
-      <span class="opp-count" title="Карт на руке: ${p.cardCount}">
+      <span class="opp-count">
         <span class="mini-back" aria-hidden="true"></span><span>${p.cardCount}</span>
       </span>
     </div>`;
@@ -644,38 +621,8 @@ const ACTION_META = {
   pass: { label: 'Хватит', cls: 'btn-primary' },
 };
 
-function turnText(g, myId) {
-  if (g.status !== 'playing') return '';
-  const name = (id) => g.players.find((p) => p.id === id)?.name ?? 'Игрок';
-  const iAmAttacker = g.attackerId === myId;
-  const iAmDefender = g.defenderId === myId;
-  if (g.phase === 'attack') {
-    if (iAmAttacker) {
-      return g.table.length === 0
-        ? 'Ваш ход: выберите карту для атаки'
-        : 'Подкиньте карту того же достоинства или нажмите «Бито»';
-    }
-    return `${name(g.attackerId)} ${g.table.length === 0 ? 'ходит' : 'подкидывает карту'}…`;
-  }
-  if (g.phase === 'defend') {
-    if (iAmDefender) {
-      const uncovered = g.table.filter((pair) => !pair.defense).length;
-      const base = uncovered > 1 ? `Нужно побить карт: ${uncovered}. ` : '';
-      return `${base}${g.allowTransfer ? 'Побейте карту, переведите или возьмите' : 'Побейте карту или возьмите'}`;
-    }
-    return `${name(g.defenderId)} отбивается…`;
-  }
-  if (g.phase === 'throw') {
-    if (iAmAttacker) return `${name(g.defenderId)} берёт карты — подкиньте ещё или нажмите «Хватит»`;
-    return `${name(g.defenderId)} забирает карты…`;
-  }
-  return '';
-}
-
 function tableHtml(g) {
-  if (g.table.length === 0) {
-    return '<div class="table-empty">Стол пуст — ждём первую карту</div>';
-  }
+  if (g.table.length === 0) return '';
   return g.table
     .map((pair) => {
       const open = !pair.defense;
@@ -701,7 +648,7 @@ function deckHtml(g) {
     <div class="deck-col">
       <div class="deck-stack">
         ${cardBackHtml()}
-        <span class="deck-count" title="Карт в колоде">${g.deckCount}</span>
+        <span class="deck-count">${g.deckCount}</span>
       </div>
       <span class="deck-label">колода</span>
       <div class="trump-block">${trumpBlock}</div>
@@ -740,7 +687,6 @@ function gameTableHtml(g) {
     );
   }
 
-  // Если действий нет, строка хода выше уже объясняет ситуацию — не дублируем её.
   const actionBar = buttons.length > 0 ? `<div class="action-bar">${buttons.join('')}</div>` : '';
 
   let handBlock;
@@ -759,7 +705,6 @@ function gameTableHtml(g) {
       <div class="hand-wrap">
         <div class="hand-head">
           <span>Ваши карты <span class="muted">(${hand.length})</span></span>
-          <span class="hand-hint">${state.selected ? 'Выберите действие выше' : actions.some((a) => a.cardId) ? 'Нажмите на карту' : ''}</span>
         </div>
         <div class="hand" id="hand">${cards || '<span class="hand-empty">Карт нет — вы вышли из игры 🎉</span>'}</div>
       </div>`;
@@ -797,7 +742,6 @@ function gameTableHtml(g) {
             <div class="table-cards">${tableHtml(g)}</div>
           </div>
         </div>
-        <div class="turn-line${isMyTurn ? ' turn-line--me' : ''}" role="status">${esc(turnText(g, me?.viewerId ?? null))}</div>
         ${actionBar}
         ${handBlock}
         ${feedHtml}
