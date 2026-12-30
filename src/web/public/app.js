@@ -218,6 +218,7 @@ function renderTopbar() {
         </span>
       </a>
       <div class="topbar-right">
+        <a class="topbar-link topbar-durak-link" href="/durak/" title="Дурак — карточная игра"><span aria-hidden="true">🃏</span><span class="topbar-durak-text">Дурак</span></a>
         <div class="topbar-account">${account}</div>
         <span class="live-pill" id="livePill"><span class="live-dot"></span><span id="liveText"></span></span>
       </div>
@@ -353,6 +354,15 @@ function renderHome() {
   app.innerHTML = `
     <div class="layout">
       ${heroHtml()}
+      <a class="promo-card" href="/durak/">
+        <span class="promo-emoji" aria-hidden="true">🃏</span>
+        <span class="promo-body">
+          <span class="promo-kicker">Ещё одна игра · колода 36 карт · 2–6 игроков</span>
+          <span class="promo-title">Дурак — карточная игра с друзьями</span>
+          <span class="promo-text">Подкидной или переводной, лобби по ссылке или командой <code>/дурак</code> в Discord. Удобно играть с телефона.</span>
+        </span>
+        <span class="promo-cta">Играть <span aria-hidden="true">→</span></span>
+      </a>
       <section class="section">
         <div class="section-head"><h2>Активные игры</h2><span class="section-count">${active.length}</span>${quickCreate}</div>
         ${active.length > 0 ? `<div class="games-grid">${active.map(gameCardHtml).join('')}</div>` : emptyHomeHtml()}

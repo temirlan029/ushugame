@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="format-detection" content="telephone=no" />
+    <title>Дурак — карточная игра для Discord и браузера</title>
+    <meta
+      name="description"
+      content="«Дурак»: классическая карточная игра на 2–6 игроков — подкидной или переводной. Играйте с друзьями с телефона или компьютера, лобби создаётся командой /дурак в Discord."
+    />
+    <meta name="theme-color" content="#0b0e0c" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Дурак" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23141712'/%3E%3Ctext y='0.82em' x='50%25' text-anchor='middle' font-size='68'%3E%F0%9F%83%8F%3C/text%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/durak/durak.css" />
+  </head>
+  <body>
+    <div class="bg-decor" aria-hidden="true"></div>
+    <header class="topbar" id="topbar"></header>
+    <main id="app" class="app" aria-live="polite"></main>
+    <footer class="footer">
+      <span>🃏 Дурак · карточная игра в Discord и браузере</span>
+      <span class="footer-sep">·</span>
+      <span>чужие карты видит только их владелец</span>
+    </footer>
+    <script type="module" src="/durak/durak.js"></script>
+  </body>
+</html>

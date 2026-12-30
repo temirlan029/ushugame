@@ -3,16 +3,18 @@ import { Client, Events, GatewayIntentBits } from 'discord.js';
 import { config, publicBaseUrl, requireBotConfig } from './config.js';
 import { SessionStore } from './bot/store.js';
 import { handleInteraction } from './bot/handlers.js';
+import { DurakStore } from './durak/store.js';
 import { startWebServer } from './web/server.js';
 
 async function main() {
   requireBotConfig();
 
   const store = new SessionStore();
+  const durakStore = new DurakStore();
   const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 
   client.on(Events.InteractionCreate, (interaction) => {
-    handleInteraction(interaction, store).catch((error) => {
+    handleInteraction(interaction, store, durakStore).catch((error) => {
       console.error('[bot] Необработанная ошибка обработчика:', error);
     });
   });
@@ -41,6 +43,7 @@ async function main() {
   try {
     web = await startWebServer({
       store,
+      durakStore,
       port: config.port,
       publicUrl: config.publicUrl,
       clientId: config.clientId,

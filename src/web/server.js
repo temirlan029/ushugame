@@ -26,6 +26,7 @@ import { createDiscordAuth } from './auth.js';
 import { WebSessions, OAuthStates } from './sessions.js';
 import { refreshMain, sendToChannel } from '../bot/sync.js';
 import * as views from '../bot/views.js';
+import { createDurakRouter } from '../durak/web.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -110,6 +111,7 @@ function toSummary(pub) {
  * Запускает HTTP-сервер.
  * @param {{
  *   store: import('../bot/store.js').SessionStore,
+ *   durakStore?: import('../durak/store.js').DurakStore | null,
  *   port: number,
  *   host?: string,
  *   publicUrl?: string,
@@ -122,6 +124,7 @@ function toSummary(pub) {
  */
 export function startWebServer({
   store,
+  durakStore = null,
   port,
   host = '0.0.0.0',
   publicUrl = appConfig.publicUrl,
@@ -450,7 +453,12 @@ export function startWebServer({
   // ─────────────────────────── публичное зеркало и SSE ───────────────────────────
 
   app.get('/api/health', (req, res) => {
-    res.json({ ok: true, games: store.sessions.size, time: Date.now() });
+    res.json({
+      ok: true,
+      games: store.sessions.size,
+      durak: durakStore ? durakStore.sessions.size : 0,
+      time: Date.now(),
+    });
   });
 
   app.get('/api/games', (req, res) => {
@@ -558,6 +566,13 @@ export function startWebServer({
     });
   });
 
+  // ─────────────────────────── «Дурак»: API и SSE ───────────────────────────
+  let durakApi = null;
+  if (durakStore) {
+    durakApi = createDurakRouter({ store: durakStore, sessions, baseUrl, resolveMember });
+    app.use('/api/durak', durakApi.router);
+  }
+
   // ─────────────────────────── статика и SPA ───────────────────────────
   app.use(express.static(PUBLIC_DIR, { extensions: ['html'], maxAge: 0 }));
 
@@ -611,6 +626,7 @@ export function startWebServer({
         close: () =>
           new Promise((done) => {
             clearInterval(heartbeat);
+            durakApi?.close();
             for (const set of subscribers.values()) {
               for (const sub of set) {
                 try {

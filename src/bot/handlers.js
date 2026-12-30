@@ -6,6 +6,7 @@ import { GameError } from '../game/core.js';
 import { config } from '../config.js';
 import * as views from './views.js';
 import { IDS } from './views.js';
+import { handleDurakCommand } from '../durak/bot.js';
 
 const EPHEMERAL = MessageFlags.Ephemeral;
 
@@ -410,10 +411,11 @@ async function handleSelect(interaction, store) {
 
 // ─────────────────────────── точка входа ───────────────────────────
 
-export async function handleInteraction(interaction, store) {
+export async function handleInteraction(interaction, store, durakStore = null) {
   try {
     if (interaction.isChatInputCommand()) {
       if (interaction.commandName === 'бункер') await handleCommand(interaction, store);
+      else if (interaction.commandName === 'дурак') await handleDurakCommand(interaction, durakStore);
       return;
     }
     if (interaction.isButton()) {
