@@ -8,6 +8,7 @@ const SUITS = { s: '♠', c: '♣', d: '♦', h: '♥' };
 const SUIT_NAMES = { s: 'пики', c: 'трефы', d: 'бубны', h: 'червы' };
 const RED_SUITS = new Set(['d', 'h']);
 const RANKS = { 6: '6', 7: '7', 8: '8', 9: '9', 10: '10', 11: 'В', 12: 'Д', 13: 'К', 14: 'Т' };
+const STATUS_LABELS = { lobby: 'Лобби', playing: 'Идёт игра', finished: 'Завершена', aborted: 'Прервана' };
 
 const state = {
   view: 'home',
@@ -69,14 +70,14 @@ function cardLabel(cardId) {
   return card ? `${RANKS[card.rank]}${SUITS[card.suit]}` : '?';
 }
 
-function cardHtml(cardId, { small = false } = {}) {
+const CARD_FILES = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A' };
+
+function cardHtml(cardId) {
   const card = parseCard(cardId);
   if (!card) return '';
-  const red = RED_SUITS.has(card.suit) ? ' pcard--red' : '';
-  const size = small ? ' pcard--sm' : '';
-  return `<span class="pcard${red}${size}" aria-label="${RANKS[card.rank]} ${SUIT_NAMES[card.suit]}">
-    <span class="pcard-rank">${RANKS[card.rank]}</span>
-    <span class="pcard-suit">${SUITS[card.suit]}</span>
+  const file = `${CARD_FILES[card.rank] ?? card.rank}${card.suit}`;
+  return `<span class="pcard" aria-label="${RANKS[card.rank]} ${SUIT_NAMES[card.suit]}">
+    <img src="/durak/cards/${esc(file)}.webp" alt="" draggable="false" decoding="async" />
   </span>`;
 }
 
@@ -166,7 +167,7 @@ function renderTopbar() {
         </span>
       </a>
       <div class="topbar-right">
-        <a class="topbar-link" href="/">
+        <a class="topbar-link" href="/" aria-label="Бункер">
           <span class="topbar-link-icon" aria-hidden="true">☢️</span><span class="topbar-link-text">Бункер</span>
         </a>
         <div class="topbar-account">${account}</div>
@@ -583,31 +584,30 @@ function opponentHtml(g, p, myId) {
   const isDurak = g.status === 'finished' && g.loserId === p.id;
   let role = '';
   if (g.status === 'playing') {
-    if (isAttacker) role = '<span class="role-tag role-tag--attack">атакует</span>';
-    else if (isDefender) role = '<span class="role-tag role-tag--defend">отбивается</span>';
-    else if (isOut) role = '<span class="role-tag role-tag--out">вышел</span>';
+    if (isAttacker) role = 'Ходит';
+    else if (isDefender) role = 'Отбивается';
+    else if (isOut) role = 'Вышел';
   } else if (isDurak) {
-    role = '<span class="role-tag role-tag--durak">дурак</span>';
+    role = 'Дурак';
   }
   const cls = [
     'opp',
-    isAttacker ? 'opp--attacker' : '',
-    isDefender ? 'opp--defender' : '',
+    isAttacker ? 'opp--atk' : '',
+    isDefender ? 'opp--def' : '',
     isOut ? 'opp--out' : '',
-    you ? 'opp--you' : '',
   ]
     .filter(Boolean)
     .join(' ');
+  const backs = Math.min(3, Math.max(0, p.cardCount));
+  const fan = backs
+    ? `<div class="opp-fan">${'<i class="pcard pcard--back opp-back"></i>'.repeat(backs)}<span class="opp-count">${p.cardCount}</span></div>`
+    : `<div class="opp-fan opp-fan--empty"><span class="opp-count">0</span></div>`;
   return `
     <div class="${cls}">
-      ${avatarHtml(p, 'avatar--sm')}
-      <span class="opp-info">
-        <span class="opp-name">${esc(p.name)}${you ? ' <span class="you-tag">вы</span>' : ''}</span>
-        ${role}
-      </span>
-      <span class="opp-count">
-        <span class="mini-back" aria-hidden="true"></span><span>${p.cardCount}</span>
-      </span>
+      <span class="opp-bubble">${role}</span>
+      ${avatarHtml(p, 'ava')}
+      ${fan}
+      <span class="opp-plate">${esc(p.name)}${you ? ' <span class="you-tag">вы</span>' : ''}</span>
     </div>`;
 }
 
@@ -635,23 +635,27 @@ function tableHtml(g) {
 }
 
 function deckHtml(g) {
-  let trumpBlock;
+  let trumpHtml = '';
+  let note;
   if (g.trumpCard) {
-    trumpBlock = `<div class="trump-card">${cardHtml(g.trumpCard, { small: true })}</div><span class="trump-label">козырь</span>`;
+    const suit = parseCard(g.trumpCard)?.suit ?? '';
+    trumpHtml = `<div class="trump">${cardHtml(g.trumpCard, { small: true })}</div>`;
+    note = `козырь ${SUITS[suit] ?? ''}`;
   } else if (g.trump) {
     const red = RED_SUITS.has(g.trump) ? ' trump-suit--red' : '';
-    trumpBlock = `<span class="trump-suit${red}">${SUITS[g.trump]}</span><span class="trump-label">козырь</span>`;
+    trumpHtml = `<div class="trump trump--suit"><span class="trump-suit${red}">${SUITS[g.trump]}</span></div>`;
+    note = `козырь ${SUITS[g.trump]}`;
   } else {
-    trumpBlock = '<span class="trump-none">нет</span><span class="trump-label">козыря</span>';
+    note = 'козыря нет';
   }
+  const backs = Math.min(3, Math.max(0, g.deckCount));
   return `
-    <div class="deck-col">
-      <div class="deck-stack">
-        ${cardBackHtml()}
-        <span class="deck-count">${g.deckCount}</span>
+    <div class="deck">
+      <div class="deck-fan${backs ? '' : ' deck-fan--empty'}">
+        ${'<i class="pcard pcard--back deck-back"></i>'.repeat(backs)}<span class="opp-count deck-count">${g.deckCount}</span>
       </div>
-      <span class="deck-label">колода</span>
-      <div class="trump-block">${trumpBlock}</div>
+      ${trumpHtml}
+      <div class="deck-note">${esc(note)}</div>
     </div>`;
 }
 
@@ -669,47 +673,59 @@ function gameTableHtml(g) {
     ? opponents.map((p) => opponentHtml(g, p, myPlayer?.id ?? null)).join('')
     : '';
 
+  const TRAY_CLASS = {
+    attack: 'tray-btn--amber',
+    throw: 'tray-btn--amber',
+    defend: 'tray-btn--green',
+    translate: 'tray-btn--teal',
+    take: 'tray-btn--red',
+    bito: 'tray-btn--ghost',
+    pass: 'tray-btn--ghost',
+  };
   const selectedActions = state.selected ? actions.filter((a) => a.cardId === state.selected) : [];
   const globalActions = actions.filter((a) => !a.cardId);
   const buttons = [];
-  for (const action of selectedActions) {
-    const meta = ACTION_META[action.type] ?? { label: action.type, cls: 'btn-primary' };
-    let label = meta.label;
-    if (action.type === 'attack' && g.table.length > 0) label = 'Подкинуть';
-    buttons.push(
-      `<button class="btn ${meta.cls} btn-action" type="button" data-action="play" data-type="${esc(action.type)}" data-card="${esc(action.cardId)}">${esc(label)} ${esc(cardLabel(action.cardId))}</button>`,
-    );
-  }
   for (const action of globalActions) {
-    const meta = ACTION_META[action.type] ?? { label: action.type, cls: 'btn-primary' };
+    const meta = ACTION_META[action.type] ?? { label: action.type };
+    const cls = TRAY_CLASS[action.type] ?? 'tray-btn--ghost';
     buttons.push(
-      `<button class="btn ${meta.cls} btn-action" type="button" data-action="play" data-type="${esc(action.type)}">${esc(meta.label)}</button>`,
+      `<button class="tray-btn ${cls} btn-action" type="button" data-action="play" data-type="${esc(action.type)}">${esc(meta.label)}</button>`,
+    );
+  }
+  for (const action of selectedActions) {
+    const meta = ACTION_META[action.type] ?? { label: action.type };
+    const label = action.type === 'attack' && g.table.length > 0 ? 'Подкинуть' : meta.label;
+    const cls = TRAY_CLASS[action.type] ?? 'tray-btn--amber';
+    buttons.push(
+      `<button class="tray-btn ${cls} btn-action" type="button" data-action="play" data-type="${esc(action.type)}" data-card="${esc(action.cardId)}">${esc(label)} ${esc(cardLabel(action.cardId))}</button>`,
     );
   }
 
-  const actionBar = buttons.length > 0 ? `<div class="action-bar">${buttons.join('')}</div>` : '';
-
-  let handBlock;
+  let handBlock = '';
+  let handCount = 0;
   if (me) {
     const hand = me.hand ?? [];
+    handCount = hand.length;
+    // Карты в руке накладываются веером: шаг подбирается так, чтобы рука любой длины помещалась в экран.
+    const cardW = 80;
+    const viewW = document.documentElement.clientWidth || window.innerWidth;
+    const avail = Math.min(viewW - 40, 360);
+    const step = hand.length > 1 ? Math.min(cardW - 8, (avail - cardW) / (hand.length - 1)) : 72;
+    const overlap = Math.round(Math.min(0, step - cardW));
+    const center = (hand.length - 1) / 2;
+    const rotStep = hand.length > 1 ? Math.min(4.5, 26 / (hand.length - 1)) : 0;
     const cards = hand
-      .map((cardId) => {
-        const cardActions = actions.filter((a) => a.cardId === cardId);
-        const playable = cardActions.length > 0;
+      .map((cardId, index) => {
+        const playable = actions.some((a) => a.cardId === cardId);
         const selected = state.selected === cardId;
         const cls = ['hand-card', playable ? 'is-playable' : '', selected ? 'is-selected' : ''].filter(Boolean).join(' ');
-        return `<button class="${cls}" type="button" data-action="card" data-card="${esc(cardId)}" ${playable ? '' : 'disabled'} aria-pressed="${selected}" aria-label="${esc(cardLabel(cardId))}${playable ? '' : ' — сейчас недоступна'}">${cardHtml(cardId)}</button>`;
+        const dx = index - center;
+        const rot = (dx * rotStep).toFixed(1);
+        const lift = Math.min(9, Math.round(dx * dx * 1.6));
+        return `<button class="${cls}" type="button" data-action="card" data-card="${esc(cardId)}" ${playable ? '' : 'disabled'} aria-pressed="${selected}" aria-label="${esc(cardLabel(cardId))}${playable ? '' : ' — сейчас недоступна'}" style="--rot:${rot}deg;--lift:${lift}px;--z:${index + 1}">${cardHtml(cardId)}</button>`;
       })
       .join('');
-    handBlock = `
-      <div class="hand-wrap">
-        <div class="hand-head">
-          <span>Ваши карты <span class="muted">(${hand.length})</span></span>
-        </div>
-        <div class="hand" id="hand">${cards || '<span class="hand-empty">Карт нет — вы вышли из игры 🎉</span>'}</div>
-      </div>`;
-  } else {
-    handBlock = '';
+    handBlock = `<div class="hand" id="hand" style="--overlap:${overlap}px">${cards || '<span class="hand-empty">Карт нет — вы вышли из игры 🎉</span>'}</div>`;
   }
 
   const feed = g.feed.slice(-4).reverse();
@@ -720,17 +736,40 @@ function gameTableHtml(g) {
       </details>`
     : '';
 
-  const isMyTurn = me && g.turnPlayerId === me.viewerId;
   const isHost = Boolean(state.auth.user?.id && g.hostId === state.auth.user.id);
+  const isMyTurn = Boolean(me && g.turnPlayerId === me.viewerId);
+  const person = myPlayer ?? state.auth.user ?? null;
+
+  let meState = '';
+  if (myPlayer && g.status === 'playing') {
+    if (myPlayer.out || myPlayer.cardCount === 0) meState = 'вышел';
+    else if (g.attackerId === myPlayer.id) meState = 'ходите';
+    else if (g.defenderId === myPlayer.id) meState = 'отбиваетесь';
+  }
+  const subParts = [`${handCount} ${plural(handCount, ['карта', 'карты', 'карт'])}`];
+  if (meState) subParts.push(meState);
+
+  const trayHtml = me
+    ? `<div class="tray${isMyTurn ? ' is-turn' : ''}">
+        <div class="me">
+          ${person ? avatarHtml(person, 'ava ava--me') : ''}
+          <div class="me-text">
+            <div class="me-name">${esc(person?.name || 'Вы')}</div>
+            <div class="me-sub">${esc(subParts.join(' · '))}</div>
+          </div>
+        </div>
+        ${buttons.length ? `<div class="action-bar tray-actions">${buttons.join('')}</div>` : ''}
+      </div>`
+    : '';
 
   return `
     <div class="layout layout--wide">
-      <div class="page-head page-head--compact">
+      <div class="page-head page-head--compact table-head">
         <a class="back-link" href="#/">← Все лобби</a>
         <div class="page-head-right">
           <span class="table-mode">${modeBadgeHtml(g)}</span>
-          <button class="btn btn-ghost btn-small" type="button" data-action="share">🔗 <span class="share-label">Поделиться</span></button>
-          ${isHost ? '<button class="btn btn-ghost btn-small btn-abort" type="button" data-action="abort">🛑 <span class="abort-label">Прервать</span></button>' : ''}
+          <button class="btn btn-ghost btn-small btn-icon-mobile" type="button" data-action="share" aria-label="Поделиться ссылкой">🔗 <span class="share-label">Поделиться</span></button>
+          ${isHost ? '<button class="btn btn-ghost btn-small btn-abort btn-icon-mobile" type="button" data-action="abort" aria-label="Прервать игру">🛑 <span class="abort-label">Прервать</span></button>' : ''}
         </div>
       </div>
 
@@ -742,8 +781,7 @@ function gameTableHtml(g) {
             <div class="table-cards">${tableHtml(g)}</div>
           </div>
         </div>
-        ${actionBar}
-        ${handBlock}
+        ${me ? `<div class="dock">${handBlock}${trayHtml}</div>` : ''}
         ${feedHtml}
         ${myPlayer ? '' : '<div class="spectator-note">👀 Вы наблюдаете за игрой. Присоединиться можно только в лобби до старта.</div>'}
       </section>
@@ -1028,6 +1066,13 @@ async function init() {
   document.addEventListener('click', handleClick);
   document.addEventListener('change', (event) => {
     if (event.target?.id === 'homeTransfer') state.homeTransfer = Boolean(event.target.checked);
+  });
+  // Пересобираем веер карт при изменении ширины окна (поворот телефона, ресайз).
+  let lastInnerWidth = window.innerWidth;
+  window.addEventListener('resize', () => {
+    if (window.innerWidth === lastInnerWidth) return;
+    lastInnerWidth = window.innerWidth;
+    if (state.view === 'game' && state.game?.status === 'playing') scheduleRender();
   });
   window.addEventListener('hashchange', () => {
     handleRoute().catch((error) => console.error(error));
