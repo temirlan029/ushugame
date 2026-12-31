@@ -14,7 +14,7 @@ _Обновлено: 31.12.2026 (GMT+5). Пиши сюда актуальное 
 
 - Discord-бот + Express-сайт «Бункер» и карточная игра «Дурак» (36 карт, 2–6 игроков) на том же сайте; лобби создаётся командой `/дурак` в Discord, игра идёт в браузере.
 - Стек: Node.js (>=22.13, нужен для встроенного `node:sqlite`) + discord.js + Express + `pg`, фронт — vanilla JS. «Дурак» — отдельная hash-SPA на `/durak/`.
-- Репозиторий: `https://github.com/temirlan029/ushugame.git`, ветка `main`, HEAD `500ee88`.
+- Репозиторий: `https://github.com/temirlan029/ushugame.git`, ветка `main`, HEAD — последний коммит в `main` (на проде код `b917b67`).
 - Деплой: Render, `https://ushugame.onrender.com/`, регион Frankfurt (авто-деплой после push срабатывает не всегда — иногда нужно Manual Deploy → Deploy latest commit в дашборде). На проде код `b917b67`.
 - Discord: guild `1448715398747787285`, client id `1520624556480528565`; OAuth redirect: `https://ushugame.onrender.com/auth/discord/callback`.
 - БД сессий: Neon Postgres, переменная Render `DATABASE_URL` (строка подключения с пулером, `sslmode=require&channel_binding=require`). Таблица `web_sessions` создаётся/обновляется автоматически при старте.
@@ -28,7 +28,7 @@ _Обновлено: 31.12.2026 (GMT+5). Пиши сюда актуальное 
 - `6bbdc9a` — «Дурак: новый дизайн стола и карт»: синий фетр, плитки игроков, веер руки, колода, стол; 36 карт WebP в `src/web/public/durak/cards/` (`cards/README.md` — источник hayeah/playing-cards-assets, public domain); `theme-color: #235d9c`; раздел «Дизайн и карты» в README; `AGENTS.md` и `HANDOFF.md` добавлены в git.
 - `fa446d9` — «HANDOFF: редизайн закоммичен, ждём деплой Render».
 - `b917b67` — «Сессии входа в БД: SQLite и Postgres, без повторного входа» (запушен, задеплоен на Render).
-- `8173702`, `a037628`, `500ee88` — обновления `HANDOFF.md` (прод на Neon, актуальный HEAD, решение не настраивать пинги).
+- `8173702`, `a037628`, `500ee88`, `78f2749` (+ мелкая правка) — обновления `HANDOFF.md` (прод на Neon, актуальный HEAD, решение не настраивать пинги, итоговое состояние).
 
 ## Что сделано в `b917b67`
 
