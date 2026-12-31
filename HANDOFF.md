@@ -4,13 +4,13 @@ _Обновлено: 31.12.2026 (GMT+5). Пиши сюда актуальное 
 
 ## Коротко
 
-Редизайн «Дурака» задеплоен и проверен на проде (`6bbdc9a`, `fa446d9`). Сделан **постоянный вход через Discord**: сессии входа теперь хранятся в БД (Postgres по `DATABASE_URL` или SQLite-файл `data/sessions.db`), поэтому после перезапуска Render логиниться заново не нужно; убран `prompt=consent` из ссылки OAuth. Тесты: 60/60 pass + 1 Postgres-тест (пропускается без `TEST_DATABASE_URL`). Изменения в рабочей копии — нужно закоммитить/запушить и настроить `DATABASE_URL` на Render.
+Редизайн «Дурака» задеплоен и проверен на проде (`6bbdc9a`, `fa446d9`). Сделан **постоянный вход через Discord**: сессии входа теперь хранятся в БД (Postgres по `DATABASE_URL` или SQLite-файл `data/sessions.db`), поэтому после перезапуска Render логиниться заново не нужно; убран `prompt=consent` из ссылки OAuth. Тесты: 60/60 pass + 1 Postgres-тест (пропускается без `TEST_DATABASE_URL`). Коммит `b917b67` запушен и задеплоен на Render: на проде в логе старта `Сессии входа: Postgres (DATABASE_URL)` (Neon, проект `ushugame` / `quiet-tooth-69107040`, бранч `production`, Frankfurt).
 
 ## Проект
 
 - Discord-бот + Express-сайт «Бункер» и карточная игра «Дурак» (36 карт, 2–6 игроков) на том же сайте; лобби создаётся командой `/дурак` в Discord, игра идёт в браузере.
 - Стек: Node.js (>=22.13, нужен для встроенного `node:sqlite`) + discord.js + Express + `pg`, фронт — vanilla JS. «Дурак» — отдельная hash-SPA на `/durak/`.
-- Репозиторий: `https://github.com/temirlan029/ushugame.git`, ветка `main`, HEAD `fa446d9` (запушен; изменения с БД — в рабочей копии).
+- Репозиторий: `https://github.com/temirlan029/ushugame.git`, ветка `main`, HEAD `b917b67` (запушен и задеплоен на Render).
 - Деплой: Render, `https://ushugame.onrender.com/` (авто-деплой после push срабатывает не всегда — иногда нужно Manual Deploy → Deploy latest commit в дашборде).
 - Discord: guild `1448715398747787285`, client id `1520624556480528565`; OAuth redirect: `https://ushugame.onrender.com/auth/discord/callback`.
 - Секреты — в `.env` (не коммитить, не печатать).
@@ -22,8 +22,9 @@ _Обновлено: 31.12.2026 (GMT+5). Пиши сюда актуальное 
 - `31c165d` — «Дурак»: убраны подсказки из интерфейса (блоки правил оставлены).
 - `6bbdc9a` — «Дурак: новый дизайн стола и карт»: синий фетр, плитки игроков, веер руки, колода, стол; 36 карт WebP в `src/web/public/durak/cards/` (`cards/README.md` — источник hayeah/playing-cards-assets, public domain); `theme-color: #235d9c`; раздел «Дизайн и карты» в README; `AGENTS.md` и `HANDOFF.md` добавлены в git.
 - `fa446d9` — «HANDOFF: редизайн закоммичен, ждём деплой Render».
+- `b917b67` — «Сессии входа в БД: SQLite и Postgres, без повторного входа» (запушен, задеплоен на Render).
 
-## Что сделано в рабочей копии (ещё не закоммичено)
+## Что сделано в `b917b67`
 
 - `src/web/sessions.js` переписан: `MemorySessions`, `SqliteSessions` (встроенный `node:sqlite`, WAL, таблица `web_sessions`, хранится только SHA-256 токена), `PostgresSessions` (`pg.Pool`, по `DATABASE_URL`), `createSessionStore()` — при ошибке базы откат на память с логом; `get/create/destroy/prune/close` стали `async`; `WebSessions` оставлен как алиас `MemorySessions`; `OAuthStates` без изменений.
 - `src/web/server.js`: `startWebServer` стал `async`, принимает `databaseUrl`/`sqlitePath`, `currentSession`/`requireUser`/`privateEventFor`/`broadcast` асинхронные, `close()` закрывает своё хранилище сессий, экспортирует `sessions`, `sessionsKind`, `sessionsPersistent`.
@@ -43,11 +44,10 @@ _Обновлено: 31.12.2026 (GMT+5). Пиши сюда актуальное 
 
 ## Следующие шаги
 
-1. Пользователь: создать бесплатный Postgres на neon.com (карта не нужна, 0.5–1 ГБ, авто-сон после 5 мин и сам просыпается) → скопировать строку подключения (с `sslmode=require`) → в Render: Environment → `DATABASE_URL` → сохранить (сервис перезапустится). В логе должно быть `Сессии входа: Postgres (DATABASE_URL)`. (Render Postgres Free удаляется через 30 дней — не лучший вариант.)
-2. Закоммитить и запушить изменения БД, затем Render: Manual Deploy → Deploy latest commit.
-3. Проверить прод: войти через Discord, переждать spin-down (~15 мин) и перезапросить `/api/me` — пользователь должен остаться; в логе старта — `Postgres (DATABASE_URL)`.
-4. Вторая очередь (по желанию): сохранять в БД сами игры («Бункер»/«Дурак»), чтобы партии тоже переживали перезапуск.
-5. По возможности — проверить на реальном iPhone (Safari): в прошлый раз сделать не удалось.
+1. Проверить прод: войти через Discord, переждать spin-down (~15 мин) и перезапросить `/api/me` — пользователь должен остаться (на 31.12.2026 `/api/me` отвечает 200 `{"configured":true,"user":null}` — база на Neon подключена, сессии с нового входа).
+2. Вторая очередь (по желанию): сохранять в БД сами игры («Бункер»/«Дурак»), чтобы партии тоже переживали перезапуск.
+3. По возможности — проверить на реальном iPhone (Safari): в прошлый раз сделать не удалось.
+4. Решить, нужны ли в репозитории файлы от `neon init`: `neon.ts`, `.neon/` (в `.gitignore`), зависимости `@neon/config` и `@neon/env`, а также `.gitignore` с `.neon`. Приложению они не нужны (это для `neon deploy`/функций Neon); пока лежат в рабочей копии незакоммиченными.
 
 ## Как запускать и проверять
 
