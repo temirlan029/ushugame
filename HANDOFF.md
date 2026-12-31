@@ -1,16 +1,16 @@
 # HANDOFF — состояние проекта
 
-_Обновлено: 31.12.2026, 07:30 (GMT+5). Пиши сюда актуальное состояние после значимых шагов._
+_Обновлено: 31.12.2026 (GMT+5). Пиши сюда актуальное состояние после значимых шагов._
 
 ## Коротко
 
-«Бункер» и «Дурак» работают и задеплоены (HEAD `31c165d`). В рабочей копии лежит **незакоммиченный редизайн «Дурака»** (синий стол, рисованные карты): код готов, тесты 55/55 проходят, вёрстка проверена в puppeteer. Осталось: принять дизайн, дописать README, закоммитить и запушить, задеплоить на Render.
+Редизайн «Дурака» (синий стол, рисованные карты) **закоммичен и запушен**: `6bbdc9a` «Дурак: новый дизайн стола и карт» (README дописан, `cards/README.md` с источником на месте). Рабочая копия чистая, тесты 55/55. На момент проверки прод (`https://ushugame.onrender.com/durak/`, `/durak/cards/As.webp`) **ещё отдавал старую версию** — Render не подхватил коммит сам. Осталось: Manual Deploy → Deploy latest commit в Render и проверить прод (страница `/durak/`, `/durak/durak.js` с `/durak/cards/`, WebP-карты с `Content-Type: image/webp`).
 
 ## Проект
 
 - Discord-бот + Express-сайт «Бункер» и карточная игра «Дурак» (36 карт, 2–6 игроков) на том же сайте; лобби создаётся командой `/дурак` в Discord, игра идёт в браузере.
 - Стек: Node.js (>=20) + discord.js + Express, фронт — vanilla JS. «Дурак» — отдельная hash-SPA на `/durak/`.
-- Репозиторий: `https://github.com/temirlan029/ushugame.git`, ветка `main`, HEAD `31c165d` (запушен).
+- Репозиторий: `https://github.com/temirlan029/ushugame.git`, ветка `main`, HEAD `6bbdc9a` (запушен).
 - Деплой: Render, `https://ushugame.onrender.com/` (авто-деплой после push срабатывает не всегда — иногда нужно Manual Deploy → Deploy latest commit в дашборде).
 - Discord: guild `1448715398747787285`, client id `1520624556480528565`; OAuth redirect: `https://ushugame.onrender.com/auth/discord/callback`.
 - Секреты — в `.env` (не коммитить, не печатать).
@@ -20,23 +20,22 @@ _Обновлено: 31.12.2026, 07:30 (GMT+5). Пиши сюда актуаль
 - `1da9375` — «Бункер»: Discord-бот, сайт, мобильная версия.
 - `cae7fb5` — «Дурак»: карточная игра на сайте + лобби из Discord.
 - `31c165d` — «Дурак»: убраны подсказки из интерфейса (блоки правил оставлены).
+- `6bbdc9a` — «Дурак: новый дизайн стола и карт»: синий фетр, плитки игроков, веер руки, колода, стол; 36 карт WebP в `src/web/public/durak/cards/` (`cards/README.md` — источник hayeah/playing-cards-assets, public domain); `theme-color: #235d9c`; раздел «Дизайн и карты» в README; `AGENTS.md` и `HANDOFF.md` добавлены в git.
 - 55 тестов (`node --test`): 30 «Бункер» + 20 правил «Дурака» + 5 web/API/SSE/static.
 
-## Что в рабочей копии (НЕ закоммичено)
+## Проверки (на 6bbdc9a)
 
-- `src/web/public/durak/durak.css` — новый дизайн: синий фетр, плитки игроков, веер руки, колода, стол.
-- `src/web/public/durak/durak.js` — карты рендерятся как `<img src="/durak/cards/<ранг><масть>.webp">`, новая разметка стола/руки/оппонентов.
-- `src/web/public/durak/index.html` — `theme-color` сменён на `#235d9c`.
-- `src/web/public/durak/cards/` — 36 карт WebP (200×300, 6–A четырёх мастей) + `README.md` с источником (hayeah/playing-cards-assets, public domain).
-- Проверки на момент остановки: `node --test` → **55/55 pass**; puppeteer-сценарий — 0 ошибок в консоли, без горизонтального скролла на 320/360/390/1280, скриншоты в `C:\Users\tima\AppData\Local\Temp\opencode\shots\` (свежие: `08-table-anya.png`, `22-table-6p-vera-390.png`, `24-table-selected-360.png`).
+- `node --test` → **55/55 pass**.
+- Puppeteer-сценарий: 0 ошибок в консоли, без горизонтального скролла на 320/360/390/1280, скриншоты в `C:\Users\tima\AppData\Local\Temp\opencode\shots\` (`08-table-anya.png`, `22-table-6p-vera-390.png`, `24-table-selected-360.png`).
+- Локальный прод-процесс (`PORT=3100 node src/index.js`): `/durak/cards/As.webp` → 200 `image/webp` 7602 байта, `/durak/durak.js` содержит `/durak/cards/`.
+- Прод Render: `/durak/durak.js` без `/durak/cards/`, `/durak/cards/As.webp` → 200 `text/html` (SPA-заглушка) — значит, ещё не задеплоен `6bbdc9a`.
 
 ## Следующие шаги
 
-1. Посмотреть скриншоты (или поднять локальный стенд) и решить, устраивает ли дизайн; при желании — правки.
-2. Дописать в `README.md` раздел про новый дизайн и карты (`cards/`, источник, лицензия).
-3. Закоммитить и запушить: `git add -A`, коммит вида «Дурак: новый дизайн стола и карт», `git push`.
-4. Render: Manual Deploy → Deploy latest commit; проверить `https://ushugame.onrender.com/durak/` — новая вёрстка и отдача `/durak/cards/*.webp`.
-5. По возможности — проверить на реальном iPhone (Safari): в прошлый раз это сделать не удалось.
+1. Render: Manual Deploy → Deploy latest commit (коммит `6bbdc9a`).
+2. Проверить прод: `/durak/` (новая вёрстка), `/durak/durak.js` содержит `/durak/cards/`, `/durak/cards/As.webp` отдаётся с `Content-Type: image/webp`.
+3. По возможности — проверить на реальном iPhone (Safari): в прошлый раз это сделать не удалось.
+4. Дальше по желанию пользователя — новые фичи или правки дизайна.
 
 ## Как запускать и проверять
 
