@@ -23,7 +23,7 @@ import {
 } from '../game/core.js';
 import { config as appConfig } from '../config.js';
 import { createDiscordAuth } from './auth.js';
-import { WebSessions, OAuthStates } from './sessions.js';
+import { createSessionStore, OAuthStates } from './sessions.js';
 import { refreshMain, sendToChannel } from '../bot/sync.js';
 import * as views from '../bot/views.js';
 import { createDurakRouter } from '../durak/web.js';
@@ -118,11 +118,13 @@ function toSummary(pub) {
  *   clientId?: string,
  *   clientSecret?: string,
  *   auth?: { enabled: boolean, redirectUri?: string, authorizeUrl(state: string): string, exchange(code: string): Promise<object> },
- *   sessions?: WebSessions,
+ *   sessions?: import('./sessions.js').MemorySessions,
+ *   databaseUrl?: string,
+ *   sqlitePath?: string,
  *   resolveMember?: (guildId: string, userId: string) => Promise<{ name: string, avatar: string | null } | null> | null,
  * }} options
  */
-export function startWebServer({
+export async function startWebServer({
   store,
   durakStore = null,
   port,
@@ -132,6 +134,8 @@ export function startWebServer({
   clientSecret = appConfig.clientSecret,
   auth: authOverride = null,
   sessions: sessionsOverride = null,
+  databaseUrl = '',
+  sqlitePath = '',
   resolveMember = null,
 }) {
   const baseUrl = (publicUrl || `http://localhost:${port}`).replace(/\/+$/, '');
@@ -140,7 +144,8 @@ export function startWebServer({
   const auth =
     authOverride ??
     createDiscordAuth({ clientId, clientSecret, redirectUri });
-  const sessions = sessionsOverride ?? new WebSessions();
+  const ownsSessions = !sessionsOverride;
+  const sessions = sessionsOverride ?? (await createSessionStore({ databaseUrl, sqlitePath }));
   const oauthStates = new OAuthStates();
 
   const app = express();
@@ -148,13 +153,13 @@ export function startWebServer({
 
   const gameLink = (gameId) => `${baseUrl}/#/game/${encodeURIComponent(gameId)}`;
 
-  function currentSession(req) {
+  async function currentSession(req) {
     const token = parseCookies(req.headers.cookie)[SESSION_COOKIE];
-    return token ? sessions.get(token) : null;
+    return token ? await sessions.get(token) : null;
   }
 
-  function requireUser(req, res) {
-    const session = currentSession(req);
+  async function requireUser(req, res) {
+    const session = await currentSession(req);
     if (!session) {
       res.status(401).json({ error: 'unauthorized', message: 'Войдите через Discord, чтобы играть.' });
       return null;
@@ -178,7 +183,7 @@ export function startWebServer({
   function withGame(handler) {
     return async (req, res) => {
       try {
-        const user = requireUser(req, res);
+        const user = await requireUser(req, res);
         if (!user) return;
         const game = store.getGame(req.params.id);
         if (!game) {
@@ -228,7 +233,7 @@ export function startWebServer({
     }
     try {
       const user = await auth.exchange(req.query.code);
-      const session = sessions.create(user);
+      const session = await sessions.create(user);
       res.setHeader(
         'Set-Cookie',
         serializeCookie(SESSION_COOKIE, session.token, { maxAgeMs: sessions.ttlMs, secure: secureCookies }),
@@ -240,15 +245,15 @@ export function startWebServer({
     }
   });
 
-  app.post('/auth/logout', (req, res) => {
+  app.post('/auth/logout', async (req, res) => {
     const token = parseCookies(req.headers.cookie)[SESSION_COOKIE];
-    if (token) sessions.destroy(token);
+    if (token) await sessions.destroy(token);
     res.setHeader('Set-Cookie', serializeCookie(SESSION_COOKIE, '', { maxAgeMs: 0, secure: secureCookies }));
     res.json({ ok: true });
   });
 
-  app.get('/api/me', (req, res) => {
-    const session = currentSession(req);
+  app.get('/api/me', async (req, res) => {
+    const session = await currentSession(req);
     res.set('Cache-Control', 'no-store');
     res.json({
       configured: Boolean(auth.enabled),
@@ -282,7 +287,7 @@ export function startWebServer({
 
   app.post('/api/games', async (req, res) => {
     try {
-      const user = requireUser(req, res);
+      const user = await requireUser(req, res);
       if (!user) return;
       const id = randomUUID();
       const game = createGame({
@@ -478,13 +483,13 @@ export function startWebServer({
   });
 
   // Приватное состояние игрока (его карты, доступные действия) — только по своей сессии.
-  app.get('/api/games/:id/private', (req, res) => {
+  app.get('/api/games/:id/private', async (req, res) => {
     const game = store.getGame(req.params.id);
     if (!game) {
       res.status(404).json({ error: 'not_found' });
       return;
     }
-    const session = currentSession(req);
+    const session = await currentSession(req);
     if (!session) {
       res.status(401).json({ error: 'unauthorized', message: 'Войдите через Discord, чтобы играть.' });
       return;
@@ -496,20 +501,20 @@ export function startWebServer({
   // ── подписчики SSE: gameId -> Set<{ res, token }> ──
   const subscribers = new Map();
 
-  function privateEventFor(game, token) {
+  async function privateEventFor(game, token) {
     if (!token) return null;
-    const session = sessions.get(token);
+    const session = await sessions.get(token);
     if (!session) return null;
     return { ...getPrivateState(game, session.user.id), viewerId: session.user.id };
   }
 
-  function broadcast(game) {
+  async function broadcast(game) {
     const set = subscribers.get(game.id);
     if (!set || set.size === 0) return;
     const state = getPublicState(game);
     for (const sub of set) {
       writeEvent(sub.res, 'state', state);
-      const privateState = privateEventFor(game, sub.token);
+      const privateState = await privateEventFor(game, sub.token);
       if (privateState) writeEvent(sub.res, 'private', privateState);
     }
   }
@@ -531,13 +536,13 @@ export function startWebServer({
   store.on('update', broadcast);
   store.on('remove', broadcastRemoved);
 
-  app.get('/api/games/:id/events', (req, res) => {
+  app.get('/api/games/:id/events', async (req, res) => {
     const game = store.getGame(req.params.id);
     if (!game) {
       res.status(404).json({ error: 'not_found' });
       return;
     }
-    const session = currentSession(req);
+    const session = await currentSession(req);
 
     res.writeHead(200, {
       'Content-Type': 'text/event-stream; charset=utf-8',
@@ -557,7 +562,7 @@ export function startWebServer({
       set = new Set();
       subscribers.set(game.id, set);
     }
-    const sub = { res, token: session ? session.token : null };
+    const sub = { res, token: session ? parseCookies(req.headers.cookie)[SESSION_COOKIE] ?? null : null };
     set.add(sub);
 
     req.on('close', () => {
@@ -623,22 +628,24 @@ export function startWebServer({
         authEnabled: Boolean(auth.enabled),
         redirectUri,
         sessions,
-        close: () =>
-          new Promise((done) => {
-            clearInterval(heartbeat);
-            durakApi?.close();
-            for (const set of subscribers.values()) {
-              for (const sub of set) {
-                try {
-                  sub.res.end();
-                } catch {
-                  // ignore
-                }
+        sessionsKind: sessions.kind,
+        sessionsPersistent: Boolean(sessions.persistent),
+        close: async () => {
+          clearInterval(heartbeat);
+          durakApi?.close();
+          if (ownsSessions) await sessions.close();
+          for (const set of subscribers.values()) {
+            for (const sub of set) {
+              try {
+                sub.res.end();
+              } catch {
+                // ignore
               }
             }
-            subscribers.clear();
-            server.close(() => done());
-          }),
+          }
+          subscribers.clear();
+          await new Promise((done) => server.close(() => done()));
+        },
       });
     });
     server.once('error', (error) => {

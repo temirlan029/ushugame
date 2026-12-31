@@ -4,13 +4,13 @@ _Обновлено: 31.12.2026 (GMT+5). Пиши сюда актуальное 
 
 ## Коротко
 
-Редизайн «Дурака» (синий стол, рисованные карты) **закоммичен и запушен**: `6bbdc9a` «Дурак: новый дизайн стола и карт» (README дописан, `cards/README.md` с источником на месте). Рабочая копия чистая, тесты 55/55. На момент проверки прод (`https://ushugame.onrender.com/durak/`, `/durak/cards/As.webp`) **ещё отдавал старую версию** — Render не подхватил коммит сам. Осталось: Manual Deploy → Deploy latest commit в Render и проверить прод (страница `/durak/`, `/durak/durak.js` с `/durak/cards/`, WebP-карты с `Content-Type: image/webp`).
+Редизайн «Дурака» задеплоен и проверен на проде (`6bbdc9a`, `fa446d9`). Сделан **постоянный вход через Discord**: сессии входа теперь хранятся в БД (Postgres по `DATABASE_URL` или SQLite-файл `data/sessions.db`), поэтому после перезапуска Render логиниться заново не нужно; убран `prompt=consent` из ссылки OAuth. Тесты: 60/60 pass + 1 Postgres-тест (пропускается без `TEST_DATABASE_URL`). Изменения в рабочей копии — нужно закоммитить/запушить и настроить `DATABASE_URL` на Render.
 
 ## Проект
 
 - Discord-бот + Express-сайт «Бункер» и карточная игра «Дурак» (36 карт, 2–6 игроков) на том же сайте; лобби создаётся командой `/дурак` в Discord, игра идёт в браузере.
-- Стек: Node.js (>=20) + discord.js + Express, фронт — vanilla JS. «Дурак» — отдельная hash-SPA на `/durak/`.
-- Репозиторий: `https://github.com/temirlan029/ushugame.git`, ветка `main`, HEAD `6bbdc9a` (запушен).
+- Стек: Node.js (>=22.13, нужен для встроенного `node:sqlite`) + discord.js + Express + `pg`, фронт — vanilla JS. «Дурак» — отдельная hash-SPA на `/durak/`.
+- Репозиторий: `https://github.com/temirlan029/ushugame.git`, ветка `main`, HEAD `fa446d9` (запушен; изменения с БД — в рабочей копии).
 - Деплой: Render, `https://ushugame.onrender.com/` (авто-деплой после push срабатывает не всегда — иногда нужно Manual Deploy → Deploy latest commit в дашборде).
 - Discord: guild `1448715398747787285`, client id `1520624556480528565`; OAuth redirect: `https://ushugame.onrender.com/auth/discord/callback`.
 - Секреты — в `.env` (не коммитить, не печатать).
@@ -21,29 +21,42 @@ _Обновлено: 31.12.2026 (GMT+5). Пиши сюда актуальное 
 - `cae7fb5` — «Дурак»: карточная игра на сайте + лобби из Discord.
 - `31c165d` — «Дурак»: убраны подсказки из интерфейса (блоки правил оставлены).
 - `6bbdc9a` — «Дурак: новый дизайн стола и карт»: синий фетр, плитки игроков, веер руки, колода, стол; 36 карт WebP в `src/web/public/durak/cards/` (`cards/README.md` — источник hayeah/playing-cards-assets, public domain); `theme-color: #235d9c`; раздел «Дизайн и карты» в README; `AGENTS.md` и `HANDOFF.md` добавлены в git.
-- 55 тестов (`node --test`): 30 «Бункер» + 20 правил «Дурака» + 5 web/API/SSE/static.
+- `fa446d9` — «HANDOFF: редизайн закоммичен, ждём деплой Render».
 
-## Проверки (на 6bbdc9a)
+## Что сделано в рабочей копии (ещё не закоммичено)
 
-- `node --test` → **55/55 pass**.
-- Puppeteer-сценарий: 0 ошибок в консоли, без горизонтального скролла на 320/360/390/1280, скриншоты в `C:\Users\tima\AppData\Local\Temp\opencode\shots\` (`08-table-anya.png`, `22-table-6p-vera-390.png`, `24-table-selected-360.png`).
-- Локальный прод-процесс (`PORT=3100 node src/index.js`): `/durak/cards/As.webp` → 200 `image/webp` 7602 байта, `/durak/durak.js` содержит `/durak/cards/`.
-- Прод Render: `/durak/durak.js` без `/durak/cards/`, `/durak/cards/As.webp` → 200 `text/html` (SPA-заглушка) — значит, ещё не задеплоен `6bbdc9a`.
+- `src/web/sessions.js` переписан: `MemorySessions`, `SqliteSessions` (встроенный `node:sqlite`, WAL, таблица `web_sessions`, хранится только SHA-256 токена), `PostgresSessions` (`pg.Pool`, по `DATABASE_URL`), `createSessionStore()` — при ошибке базы откат на память с логом; `get/create/destroy/prune/close` стали `async`; `WebSessions` оставлен как алиас `MemorySessions`; `OAuthStates` без изменений.
+- `src/web/server.js`: `startWebServer` стал `async`, принимает `databaseUrl`/`sqlitePath`, `currentSession`/`requireUser`/`privateEventFor`/`broadcast` асинхронные, `close()` закрывает своё хранилище сессий, экспортирует `sessions`, `sessionsKind`, `sessionsPersistent`.
+- `src/durak/web.js`: `currentSession`/`requireUser`/`privateEventFor`/`broadcast` асинхронные; SSE-подписчик хранит cookie-токен (а не объект сессии без `token`).
+- `src/web/auth.js`: убран `prompt: 'consent'` — Discord больше не показывает экран подтверждения при каждом входе.
+- `src/config.js`: `databaseUrl` (`DATABASE_URL`), `sessionsDb` (`SESSIONS_DB`, по умолчанию `data/sessions.db`).
+- `src/index.js`: передаёт `databaseUrl` и `sqlitePath` в `startWebServer`, пишет в лог `Сессии входа: ...`.
+- `src/web/sessions.test.js` (новый, 6 тестов): память, SQLite переживает «перезапуск» (новое подключение к тому же файлу), в базе только хэш, истечение срока, `createSessionStore` (память/SQLite/запасная память), веб-сервер на SQLite — cookie работает после перезапуска сервера, Postgres (пропуск без `TEST_DATABASE_URL`).
+- `package.json`: `engines.node >= 22.13`, добавлен `pg`. `.gitignore`: `data/`, `*.db`, `*.db-shm`, `*.db-wal`. `.env.example`: `DATABASE_URL`, `SESSIONS_DB`.
+- `README.md`: «Хранение сессий входа», переменные окружения, тесты (60), деплой, FAQ, архитектура.
+
+## Проверки
+
+- `node --test` → **60 pass, 0 fail, 1 skipped** (Postgres-тест без `TEST_DATABASE_URL`).
+- `node --test` ранее на `6bbdc9a`: 55/55.
+- Локальный запуск полного `src/index.js` не проверялся (нужен токен Discord). `startWebServer` со SQLite проверен тестом.
 
 ## Следующие шаги
 
-1. Render: Manual Deploy → Deploy latest commit (коммит `6bbdc9a`).
-2. Проверить прод: `/durak/` (новая вёрстка), `/durak/durak.js` содержит `/durak/cards/`, `/durak/cards/As.webp` отдаётся с `Content-Type: image/webp`.
-3. По возможности — проверить на реальном iPhone (Safari): в прошлый раз это сделать не удалось.
-4. Дальше по желанию пользователя — новые фичи или правки дизайна.
+1. Пользователь: создать бесплатный Postgres на neon.com (карта не нужна, 0.5–1 ГБ, авто-сон после 5 мин и сам просыпается) → скопировать строку подключения (с `sslmode=require`) → в Render: Environment → `DATABASE_URL` → сохранить (сервис перезапустится). В логе должно быть `Сессии входа: Postgres (DATABASE_URL)`. (Render Postgres Free удаляется через 30 дней — не лучший вариант.)
+2. Закоммитить и запушить изменения БД, затем Render: Manual Deploy → Deploy latest commit.
+3. Проверить прод: войти через Discord, переждать spin-down (~15 мин) и перезапросить `/api/me` — пользователь должен остаться; в логе старта — `Postgres (DATABASE_URL)`.
+4. Вторая очередь (по желанию): сохранять в БД сами игры («Бункер»/«Дурак»), чтобы партии тоже переживали перезапуск.
+5. По возможности — проверить на реальном iPhone (Safari): в прошлый раз сделать не удалось.
 
 ## Как запускать и проверять
 
 - Node: `C:\Program Files\nodejs` (добавить в PATH); в PowerShell использовать `npm.cmd`, а не `npm`.
-- Тесты: `node --test` (ожидается 55/55).
+- Тесты: `node --test` (ожидается 60/60 + 1 skipped).
 - Локальный UI-стенд: `C:\Users\tima\AppData\Local\Temp\opencode\durak-dev-server.mjs` (порт 3100, последовательный вход anya → boris → vera).
 - Puppeteer-проверки: `durak-ui-check.mjs`, `durak-ui-extra.mjs`, `durak-ui-diag.mjs` в `C:\Users\tima\AppData\Local\Temp\opencode\`; `puppeteer-core` в `...\Temp\opencode\pptr`, Chrome: `C:/Program Files/Google/Chrome/Application/chrome.exe`.
 - Прод-сервер: `node src/index.js` (или `npm.cmd start`), регистрация команд Discord: `npm.cmd run deploy`.
+- Тест Postgres: `$env:TEST_DATABASE_URL="postgresql://..."`; `node --test src/web/sessions.test.js`.
 
 ## Важные правила
 
@@ -56,5 +69,7 @@ _Обновлено: 31.12.2026 (GMT+5). Пиши сюда актуальное 
 ## Известные ограничения
 
 - Render auto-deploy может не сработать — тогда пользователь жмёт Manual Deploy вручную.
+- Игры («Бункер»/«Дурак») по-прежнему в памяти и пропадают после перезапуска; постоянны только сессии входа.
+- На бесплатном Render без `DATABASE_URL` сессии стираются при spin-down (файл `data/sessions.db` на эфемерном диске).
 - Реальный iPhone Safari и живой Discord OAuth ассистентом не проверялись.
-- Старая сессия OpenCode (694 сообщения, ~23 МБ) разрослась до запроса 3.9 МБ и больше не проходит через бесплатный пул — продолжать работу нужно в новой сессии, опираясь на этот файл и `README.md`.
+- В `README.md` в разделе «Хранение сессий входа» описаны шаги для Neon.

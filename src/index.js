@@ -48,6 +48,8 @@ async function main() {
       publicUrl: config.publicUrl,
       clientId: config.clientId,
       clientSecret: config.clientSecret,
+      databaseUrl: config.databaseUrl,
+      sqlitePath: config.sessionsDb,
       resolveMember,
     });
   } catch (error) {
@@ -59,6 +61,7 @@ async function main() {
 
   const siteUrl = publicBaseUrl(web.port);
   console.log(`🌐 Сайт (игра в браузере + зеркало): ${siteUrl}`);
+  console.log(`   Сессии входа: ${web.sessions.describe()}`);
   if (web.authEnabled) {
     console.log(`   Вход через Discord включён. Redirect URL: ${web.redirectUri}`);
   } else {

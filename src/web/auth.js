@@ -45,7 +45,6 @@ export function createDiscordAuth({ clientId, clientSecret, redirectUri, fetchIm
         response_type: 'code',
         scope: 'identify',
         state,
-        prompt: 'consent',
       });
       return `https://discord.com/oauth2/authorize?${params.toString()}`;
     },

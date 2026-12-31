@@ -82,7 +82,7 @@ function toSummary(pub) {
  * Создаёт роутер для /api/durak.
  * @param {{
  *   store: import('./store.js').DurakStore,
- *   sessions: import('../web/sessions.js').WebSessions,
+ *   sessions: import('../web/sessions.js').MemorySessions,
  *   baseUrl: string,
  *   resolveMember?: (guildId: string, userId: string) => Promise<{ name: string, avatar: string | null } | null> | null,
  * }} options
@@ -91,13 +91,13 @@ export function createDurakRouter({ store, sessions, baseUrl = '', resolveMember
   const router = express.Router();
   const subscribers = new Map();
 
-  function currentSession(req) {
+  async function currentSession(req) {
     const token = parseCookies(req.headers.cookie)[SESSION_COOKIE];
-    return token ? sessions.get(token) : null;
+    return token ? await sessions.get(token) : null;
   }
 
-  function requireUser(req, res) {
-    const session = currentSession(req);
+  async function requireUser(req, res) {
+    const session = await currentSession(req);
     if (!session) {
       res.status(401).json({ error: 'unauthorized', message: 'Войдите через Discord, чтобы играть.' });
       return null;
@@ -120,7 +120,7 @@ export function createDurakRouter({ store, sessions, baseUrl = '', resolveMember
   function withGame(handler) {
     return async (req, res) => {
       try {
-        const user = requireUser(req, res);
+        const user = await requireUser(req, res);
         if (!user) return;
         const game = store.getGame(req.params.id);
         if (!game) {
@@ -168,9 +168,9 @@ export function createDurakRouter({ store, sessions, baseUrl = '', resolveMember
 
   // ─────────────────────────── лобби и ходы ───────────────────────────
 
-  router.post('/games', (req, res) => {
+  router.post('/games', async (req, res) => {
     try {
-      const user = requireUser(req, res);
+      const user = await requireUser(req, res);
       if (!user) return;
       const id = randomUUID();
       const game = createGame({
@@ -282,13 +282,13 @@ export function createDurakRouter({ store, sessions, baseUrl = '', resolveMember
     res.json(getPublicState(game));
   });
 
-  router.get('/games/:id/private', (req, res) => {
+  router.get('/games/:id/private', async (req, res) => {
     const game = store.getGame(req.params.id);
     if (!game) {
       res.status(404).json({ error: 'not_found' });
       return;
     }
-    const session = currentSession(req);
+    const session = await currentSession(req);
     if (!session) {
       res.status(401).json({ error: 'unauthorized', message: 'Войдите через Discord, чтобы играть.' });
       return;
@@ -297,20 +297,20 @@ export function createDurakRouter({ store, sessions, baseUrl = '', resolveMember
     res.json({ ...getPrivateState(game, session.user.id), viewerId: session.user.id });
   });
 
-  function privateEventFor(game, token) {
+  async function privateEventFor(game, token) {
     if (!token) return null;
-    const session = sessions.get(token);
+    const session = await sessions.get(token);
     if (!session) return null;
     return { ...getPrivateState(game, session.user.id), viewerId: session.user.id };
   }
 
-  function broadcast(game) {
+  async function broadcast(game) {
     const set = subscribers.get(game.id);
     if (!set || set.size === 0) return;
     const state = getPublicState(game);
     for (const sub of set) {
       writeEvent(sub.res, 'state', state);
-      const privateState = privateEventFor(game, sub.token);
+      const privateState = await privateEventFor(game, sub.token);
       if (privateState) writeEvent(sub.res, 'private', privateState);
     }
   }
@@ -332,13 +332,13 @@ export function createDurakRouter({ store, sessions, baseUrl = '', resolveMember
   store.on('update', broadcast);
   store.on('remove', broadcastRemoved);
 
-  router.get('/games/:id/events', (req, res) => {
+  router.get('/games/:id/events', async (req, res) => {
     const game = store.getGame(req.params.id);
     if (!game) {
       res.status(404).json({ error: 'not_found' });
       return;
     }
-    const session = currentSession(req);
+    const session = await currentSession(req);
 
     res.writeHead(200, {
       'Content-Type': 'text/event-stream; charset=utf-8',
@@ -357,7 +357,7 @@ export function createDurakRouter({ store, sessions, baseUrl = '', resolveMember
       set = new Set();
       subscribers.set(game.id, set);
     }
-    const sub = { res, token: session ? session.token : null };
+    const sub = { res, token: session ? parseCookies(req.headers.cookie)[SESSION_COOKIE] ?? null : null };
     set.add(sub);
 
     req.on('close', () => {

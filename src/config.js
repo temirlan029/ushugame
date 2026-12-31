@@ -1,4 +1,9 @@
 import 'dotenv/config';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PROJECT_ROOT = path.resolve(__dirname, '..');
 
 function normalizeUrl(value) {
   const raw = (value ?? '').trim();
@@ -13,6 +18,9 @@ export const config = {
   guildId: (process.env.DISCORD_GUILD_ID ?? '').trim(),
   port: Number(process.env.PORT ?? 3000),
   publicUrl: normalizeUrl(process.env.PUBLIC_URL),
+  // Сессии входа на сайте: Postgres по DATABASE_URL, иначе SQLite-файл.
+  databaseUrl: (process.env.DATABASE_URL ?? '').trim(),
+  sessionsDb: (process.env.SESSIONS_DB ?? '').trim() || path.join(PROJECT_ROOT, 'data', 'sessions.db'),
 };
 
 /** Базовый адрес сайта: PUBLIC_URL, а если он не задан — http://localhost:<порт>. */
